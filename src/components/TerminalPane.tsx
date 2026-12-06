@@ -1,4 +1,4 @@
-import { CornerDownLeft, Search, Terminal as TerminalIcon } from 'lucide-react';
+import { ArrowDown, ArrowUp, CornerDownLeft, Search, Terminal as TerminalIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { ShellState, TerminalLine } from '../types';
 import { completeInput } from '../engine/bash';
@@ -33,6 +33,7 @@ export function TerminalPane({
   const [pressedKey, setPressedKey] = useState<string | null>(null);
 
   const inputRef = useRef<HTMLInputElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const flashTimer = useRef<number | null>(null);
 
@@ -42,13 +43,18 @@ export function TerminalPane({
     setSuggestions([]);
     setReverseSearchOpen(false);
     setSearchQuery('');
-    requestAnimationFrame(() => {
-      if (inputRef.current) {
-        inputRef.current.focus();
-        const pos = initialCursor ?? initialInput.length;
-        inputRef.current.setSelectionRange(pos, pos);
-      }
-    });
+    // Avoid hijacking mobile soft keyboard on initial load for touch devices
+    const isCoarsePointer =
+      typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
+    if (!isCoarsePointer) {
+      requestAnimationFrame(() => {
+        if (inputRef.current) {
+          inputRef.current.focus();
+          const pos = initialCursor ?? initialInput.length;
+          inputRef.current.setSelectionRange(pos, pos);
+        }
+      });
+    }
   }, [initialInput, initialCursor]);
 
   useEffect(() => {
@@ -56,6 +62,12 @@ export function TerminalPane({
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
   }, [lines, suggestions, reverseSearchOpen]);
+
+  useEffect(() => {
+    if (reverseSearchOpen) {
+      requestAnimationFrame(() => searchInputRef.current?.focus());
+    }
+  }, [reverseSearchOpen]);
 
   const flashKey = (label: string) => {
     setPressedKey(label);
@@ -72,6 +84,53 @@ export function TerminalPane({
 
   const promptPath = formatPromptPath(shellState.cwd, shellState.home);
 
+  const navigateHistory = (dir: 'up' | 'down') => {
+    if (shellState.history.length === 0) return;
+    soundEngine.playKeyClick();
+    if (dir === 'up') {
+      const nextIdx =
+        historyIdx === null ? shellState.history.length - 1 : Math.max(0, historyIdx - 1);
+      setHistoryIdx(nextIdx);
+      setInput(shellState.history[nextIdx] ?? '');
+    } else {
+      if (historyIdx === null) return;
+      if (historyIdx >= shellState.history.length - 1) {
+        setHistoryIdx(null);
+        setInput('');
+      } else {
+        const nextIdx = historyIdx + 1;
+        setHistoryIdx(nextIdx);
+        setInput(shellState.history[nextIdx] ?? '');
+      }
+    }
+  };
+
+  const insertTextAtCursor = (snippet: string) => {
+    const el = inputRef.current;
+    const pos = el?.selectionStart ?? input.length;
+    const nextVal = input.slice(0, pos) + snippet + input.slice(pos);
+    setInput(nextVal);
+    soundEngine.playKeyClick();
+    const nextPos = pos + snippet.length;
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(nextPos, nextPos);
+    });
+  };
+
+  const applySuggestion = (suggestion: string) => {
+    const parts = input.split(' ');
+    if (parts.length <= 1) {
+      setInput(`${suggestion} `);
+    } else {
+      parts[parts.length - 1] = suggestion;
+      setInput(parts.join(' '));
+    }
+    setSuggestions([]);
+    soundEngine.playKeyClick();
+    requestAnimationFrame(() => inputRef.current?.focus());
+  };
+
   const runReadlineShortcut = (shortcut: string) => {
     const el = inputRef.current;
     const pos = el?.selectionStart ?? input.length;
@@ -79,15 +138,19 @@ export function TerminalPane({
     if (shortcut === 'Ctrl+A') {
       flashKey('Ctrl+A');
       soundEngine.playKeyClick();
-      requestAnimationFrame(() => el?.setSelectionRange(0, 0));
-      el?.focus();
+      requestAnimationFrame(() => {
+        el?.focus();
+        el?.setSelectionRange(0, 0);
+      });
       return;
     }
     if (shortcut === 'Ctrl+E') {
       flashKey('Ctrl+E');
       soundEngine.playKeyClick();
-      requestAnimationFrame(() => el?.setSelectionRange(input.length, input.length));
-      el?.focus();
+      requestAnimationFrame(() => {
+        el?.focus();
+        el?.setSelectionRange(input.length, input.length);
+      });
       return;
     }
     if (shortcut === 'Ctrl+W') {
@@ -151,64 +214,13 @@ export function TerminalPane({
       if (lastCmd) {
         const parts = lastCmd.trim().split(/\s+/);
         const lastArg = parts[parts.length - 1] ?? '';
-        const nextVal = input.slice(0, pos) + lastArg + input.slice(pos);
-        setInput(nextVal);
-        const nextPos = pos + lastArg.length;
-        requestAnimationFrame(() => {
-          el?.focus();
-          el?.setSelectionRange(nextPos, nextPos);
-        });
+        insertTextAtCursor(lastArg);
       }
       return;
     }
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (reverseSearchOpen) {
-      if (e.ctrlKey && e.key.toLowerCase() === 'r') {
-        e.preventDefault();
-        runReadlineShortcut('Ctrl+R');
-        return;
-      }
-      if (e.key === 'Escape' || (e.ctrlKey && e.key.toLowerCase() === 'g')) {
-        e.preventDefault();
-        setReverseSearchOpen(false);
-        return;
-      }
-      if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        if (currentSearchMatch) setInput(currentSearchMatch);
-        setReverseSearchOpen(false);
-        return;
-      }
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        const chosen = currentSearchMatch;
-        setReverseSearchOpen(false);
-        if (chosen) {
-          setInput('');
-          soundEngine.playCommandEnter();
-          onRunCommand(chosen);
-        }
-        return;
-      }
-      if (e.key === 'Backspace') {
-        e.preventDefault();
-        setSearchQuery((q) => q.slice(0, -1));
-        setSearchMatchOffset(0);
-        return;
-      }
-      if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        e.preventDefault();
-        setSearchQuery((q) => q + e.key);
-        setSearchMatchOffset(0);
-        soundEngine.playKeyClick();
-        return;
-      }
-      return;
-    }
-
-    // Readline shortcuts
     if (e.ctrlKey && !e.metaKey && !e.altKey) {
       const k = e.key.toLowerCase();
       if (k === 'a') {
@@ -273,25 +285,13 @@ export function TerminalPane({
 
     if (e.key === 'ArrowUp') {
       e.preventDefault();
-      if (shellState.history.length === 0) return;
-      const nextIdx =
-        historyIdx === null ? shellState.history.length - 1 : Math.max(0, historyIdx - 1);
-      setHistoryIdx(nextIdx);
-      setInput(shellState.history[nextIdx] ?? '');
+      navigateHistory('up');
       return;
     }
 
     if (e.key === 'ArrowDown') {
       e.preventDefault();
-      if (historyIdx === null) return;
-      if (historyIdx >= shellState.history.length - 1) {
-        setHistoryIdx(null);
-        setInput('');
-      } else {
-        const nextIdx = historyIdx + 1;
-        setHistoryIdx(nextIdx);
-        setInput(shellState.history[nextIdx] ?? '');
-      }
+      navigateHistory('down');
       return;
     }
 
@@ -313,31 +313,36 @@ export function TerminalPane({
   };
 
   const quickKeys = [
+    { key: 'Tab', tip: '补全' },
     { key: 'Ctrl+A', tip: '行首' },
     { key: 'Ctrl+E', tip: '行尾' },
     { key: 'Ctrl+W', tip: '删词' },
     { key: 'Ctrl+U', tip: '清行' },
     { key: 'Ctrl+R', tip: '搜历史' },
-    { key: 'Tab', tip: '补全' },
+    { key: 'Ctrl+L', tip: '清屏' },
   ];
+
+  const symbolKeys = ['/', '~', '-', '..'];
 
   return (
     <section
       aria-label="交互式 Bash 终端"
-      onClick={() => inputRef.current?.focus()}
-      className="flex min-h-[320px] flex-1 flex-col overflow-hidden rounded-lg border border-hairline bg-surface shadow-e1"
+      onClick={() => {
+        if (!reverseSearchOpen) inputRef.current?.focus();
+      }}
+      className="flex min-h-[290px] flex-1 flex-col overflow-hidden rounded-lg border border-hairline bg-surface shadow-e1"
     >
       {/* Terminal chrome bar */}
-      <div className="flex items-center justify-between gap-2 border-b border-hairline bg-raised px-3.5 py-2">
-        <div className="flex items-center gap-2">
-          <TerminalIcon size={14} strokeWidth={1.75} className="text-sem-prompt" />
-          <span className="font-mono text-xs font-medium text-ink">
+      <div className="flex items-center justify-between gap-2 border-b border-hairline bg-raised px-3 py-2 sm:px-3.5">
+        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+          <TerminalIcon size={14} strokeWidth={1.75} className="shrink-0 text-sem-prompt" />
+          <span className="hidden font-mono text-xs font-medium text-ink sm:inline">
             {shellState.user}@{shellState.host}
           </span>
-          <span className="font-mono text-xs text-ink-3">:</span>
+          <span className="hidden font-mono text-xs text-ink-3 sm:inline">:</span>
           <span className="truncate font-mono text-xs text-sem-path">{promptPath}</span>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           {lastKeycap && (
             <span className="hidden items-center gap-1 font-mono text-2xs text-ink-3 sm:inline-flex">
               最近按键
@@ -345,7 +350,7 @@ export function TerminalPane({
             </span>
           )}
           <span className="eyebrow rounded-xs border border-hairline bg-surface px-1.5 py-0.5 !text-ink-3">
-            bash 5.2 · wsl2
+            bash 5.2
           </span>
         </div>
       </div>
@@ -353,7 +358,7 @@ export function TerminalPane({
       {/* Scrollback output + live prompt */}
       <div
         ref={scrollRef}
-        className="terminal-well flex-1 overflow-y-auto px-4 py-3 text-sm"
+        className="terminal-well flex-1 overflow-y-auto px-3 py-3 text-sm sm:px-4"
       >
         {lines.map((line) => (
           <div
@@ -367,9 +372,11 @@ export function TerminalPane({
             ].join(' ')}
           >
             {line.kind === 'command' ? (
-              <div className="flex flex-wrap gap-x-1.5">
-                <span className="select-none text-sem-prompt">{shellState.user}@{shellState.host}</span>
-                <span className="select-none text-ink-3">:</span>
+              <div className="flex flex-wrap gap-x-1">
+                <span className="hidden select-none text-sem-prompt sm:inline">
+                  {shellState.user}@{shellState.host}
+                </span>
+                <span className="hidden select-none text-ink-3 sm:inline">:</span>
                 <span className="select-none text-sem-path">{line.prompt}</span>
                 <span className="select-none text-ink-3">$</span>
                 <span className="text-ink">{line.text}</span>
@@ -380,36 +387,135 @@ export function TerminalPane({
           </div>
         ))}
 
-        {/* Tab completion suggestions */}
+        {/* Tab completion suggestions (tappable on mobile!) */}
         {suggestions.length > 0 && (
-          <div className="my-1.5 flex flex-wrap gap-x-3 gap-y-1 rounded-sm border border-hairline bg-surface/60 px-2.5 py-1.5 text-xs text-sem-directory">
+          <div className="my-1.5 flex flex-wrap gap-1.5 rounded-sm border border-hairline bg-surface/60 px-2.5 py-1.5 text-xs">
             {suggestions.map((s) => (
-              <span key={s}>{s}</span>
+              <button
+                key={s}
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  applySuggestion(s);
+                }}
+                className="tactile rounded-xs border border-hairline bg-raised px-2 py-0.5 font-mono text-xs text-sem-directory hover:border-line"
+              >
+                {s}
+              </button>
             ))}
           </div>
         )}
 
-        {/* Active reverse-i-search bar */}
+        {/* Active reverse-i-search bar (fully usable on phone & desktop!) */}
         {reverseSearchOpen && (
-          <div className="my-1.5 flex flex-wrap items-center gap-2 rounded-sm border border-warn-line bg-warn-soft px-2.5 py-1.5 text-xs">
-            <Search size={13} className="text-warn" />
-            <span className="text-warn">(reverse-i-search)`{searchQuery}&apos;:</span>
-            <span className="font-semibold text-ink">
-              {currentSearchMatch || <span className="text-ink-3">无匹配历史</span>}
-            </span>
-            <span className="ml-auto text-2xs text-ink-3">
-              Enter 执行 · → 编辑 · Ctrl+R 下条 · Esc 取消
-            </span>
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="my-2 space-y-2 rounded-md border border-warn-line bg-warn-soft p-2.5 text-xs"
+          >
+            <div className="flex items-center gap-2">
+              <Search size={13} className="shrink-0 text-warn" />
+              <span className="shrink-0 font-mono text-warn">Ctrl+R:</span>
+              <input
+                ref={searchInputRef}
+                type="text"
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setSearchMatchOffset(0);
+                }}
+                onKeyDown={(e) => {
+                  if (e.ctrlKey && e.key.toLowerCase() === 'r') {
+                    e.preventDefault();
+                    setSearchMatchOffset((n) => n + 1);
+                  } else if (e.key === 'Escape' || (e.ctrlKey && e.key.toLowerCase() === 'g')) {
+                    e.preventDefault();
+                    setReverseSearchOpen(false);
+                    inputRef.current?.focus();
+                  } else if (e.key === 'ArrowRight') {
+                    e.preventDefault();
+                    if (currentSearchMatch) setInput(currentSearchMatch);
+                    setReverseSearchOpen(false);
+                    inputRef.current?.focus();
+                  } else if (e.key === 'Enter') {
+                    e.preventDefault();
+                    const chosen = currentSearchMatch;
+                    setReverseSearchOpen(false);
+                    if (chosen) {
+                      setInput('');
+                      soundEngine.playCommandEnter();
+                      onRunCommand(chosen);
+                    }
+                    inputRef.current?.focus();
+                  }
+                }}
+                placeholder="输入历史关键词，如 codex"
+                className="min-w-0 flex-1 bg-transparent font-mono text-base text-ink placeholder:text-ink-3/70 focus:outline-none sm:text-xs"
+              />
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-warn-line/50 pt-1.5">
+              <span className="truncate font-mono font-semibold text-ink">
+                {currentSearchMatch || <span className="text-ink-3">无匹配历史</span>}
+              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setSearchMatchOffset((n) => n + 1)}
+                  className="rounded-xs border border-line bg-surface px-2 py-0.5 font-mono text-2xs text-ink-2"
+                >
+                  下条
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (currentSearchMatch) setInput(currentSearchMatch);
+                    setReverseSearchOpen(false);
+                    inputRef.current?.focus();
+                  }}
+                  className="rounded-xs border border-line bg-surface px-2 py-0.5 font-mono text-2xs text-ink-2"
+                >
+                  填入
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const chosen = currentSearchMatch;
+                    setReverseSearchOpen(false);
+                    if (chosen) {
+                      setInput('');
+                      soundEngine.playCommandEnter();
+                      onRunCommand(chosen);
+                    }
+                    inputRef.current?.focus();
+                  }}
+                  className="rounded-xs bg-accent px-2 py-0.5 font-mono text-2xs font-semibold text-accent-ink"
+                >
+                  执行
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReverseSearchOpen(false);
+                    inputRef.current?.focus();
+                  }}
+                  className="rounded-xs border border-hairline px-1.5 py-0.5 font-mono text-2xs text-ink-3"
+                >
+                  取消
+                </button>
+              </div>
+            </div>
           </div>
         )}
 
-        {/* Active input prompt */}
+        {/* Active input prompt (text-base on mobile prevents iOS Safari auto-zoom!) */}
         <div className="mt-1 flex items-center gap-1.5">
-          <span className="shrink-0 select-none text-sem-prompt">
+          <span className="hidden shrink-0 select-none text-sem-prompt sm:inline">
             {shellState.user}@{shellState.host}
           </span>
-          <span className="shrink-0 select-none text-ink-3">:</span>
-          <span className="shrink-0 select-none text-sem-path">{promptPath}</span>
+          <span className="hidden shrink-0 select-none text-ink-3 sm:inline">:</span>
+          <span className="max-w-[36%] shrink-0 truncate select-none text-sem-path sm:max-w-none">
+            {promptPath}
+          </span>
           <span className="shrink-0 select-none text-ink-3">$</span>
           <input
             ref={inputRef}
@@ -421,34 +527,64 @@ export function TerminalPane({
             autoComplete="off"
             autoCorrect="off"
             autoCapitalize="off"
+            enterKeyHint="send"
             aria-label="输入 Bash 命令"
-            placeholder="输入命令后回车（输入 help 查看速查）"
-            className="min-w-0 flex-1 bg-transparent font-mono text-sm text-ink placeholder:text-ink-3/60 focus:outline-none"
+            placeholder="输入命令后回车（help 速查）"
+            className="min-w-0 flex-1 bg-transparent font-mono text-base text-ink placeholder:text-ink-3/60 focus:outline-none sm:text-sm"
           />
           <button
             type="button"
+            onMouseDown={(e) => e.preventDefault()}
             onClick={(e) => {
               e.stopPropagation();
               if (!input.trim()) return;
               const raw = input;
               setInput('');
+              setSuggestions([]);
               soundEngine.playCommandEnter();
               onRunCommand(raw);
             }}
             aria-label="执行命令"
-            className="tactile grid size-6 shrink-0 place-items-center rounded-sm border border-hairline bg-surface text-ink-3 hover:border-line hover:text-ink"
+            className="tactile grid size-8 shrink-0 place-items-center rounded-md border border-line bg-raised text-ink hover:border-accent-line hover:text-accent sm:size-7"
           >
-            <CornerDownLeft size={13} />
+            <CornerDownLeft size={14} />
           </button>
         </div>
       </div>
 
-      {/* Bottom tactile shortcut bar */}
-      <div className="flex flex-wrap items-center gap-1.5 border-t border-hairline bg-raised px-3 py-2">
+      {/* Bottom tactile shortcut & touch accessory bar (preserves mobile keyboard focus!) */}
+      <div className="flex items-center gap-1.5 overflow-x-auto border-t border-hairline bg-raised px-2.5 py-2 no-scrollbar sm:flex-wrap sm:px-3">
+        {/* History Up/Down buttons for mobile */}
+        <button
+          type="button"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={(e) => {
+            e.stopPropagation();
+            navigateHistory('up');
+          }}
+          aria-label="上一条历史命令"
+          className="kbd shrink-0 touch-manipulation !px-2 sm:hidden"
+        >
+          <ArrowUp size={12} />
+        </button>
+        <button
+          type="button"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={(e) => {
+            e.stopPropagation();
+            navigateHistory('down');
+          }}
+          aria-label="下一条历史命令"
+          className="kbd shrink-0 touch-manipulation !px-2 sm:hidden"
+        >
+          <ArrowDown size={12} />
+        </button>
+
         {quickKeys.map((item) => (
           <button
             key={item.key}
             type="button"
+            onMouseDown={(e) => e.preventDefault()}
             onClick={(e) => {
               e.stopPropagation();
               if (item.key === 'Tab') {
@@ -456,17 +592,35 @@ export function TerminalPane({
                 const { completed, suggestions: matches } = completeInput(input, shellState);
                 setInput(completed);
                 setSuggestions(matches);
+                soundEngine.playKeyClick();
                 inputRef.current?.focus();
               } else {
                 runReadlineShortcut(item.key);
               }
             }}
-            className="inline-flex items-center gap-1 rounded-sm px-1 py-0.5 text-2xs text-ink-3 hover:text-ink"
+            className="inline-flex shrink-0 touch-manipulation items-center gap-1 rounded-sm px-0.5 py-0.5 text-2xs text-ink-3 hover:text-ink"
           >
             <kbd className="kbd" data-pressed={pressedKey === item.key ? 'true' : undefined}>
               {item.key}
             </kbd>
-            <span className="hidden sm:inline">{item.tip}</span>
+            <span className="hidden md:inline">{item.tip}</span>
+          </button>
+        ))}
+
+        {/* Quick-insert Linux symbols on mobile */}
+        <span aria-hidden className="mx-0.5 h-4 w-px shrink-0 bg-hairline sm:hidden" />
+        {symbolKeys.map((sym) => (
+          <button
+            key={sym}
+            type="button"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={(e) => {
+              e.stopPropagation();
+              insertTextAtCursor(sym);
+            }}
+            className="kbd shrink-0 touch-manipulation sm:hidden"
+          >
+            {sym}
           </button>
         ))}
       </div>

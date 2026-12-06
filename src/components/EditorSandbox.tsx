@@ -1,5 +1,5 @@
-import { FileCode2, Save, Search, X } from 'lucide-react';
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { FileCode2, Keyboard, Save, Search, X } from 'lucide-react';
+import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react';
 import { applyVimKey, createVimState, type VimState } from '../engine/vimEngine';
 import { soundEngine } from '../engine/sound';
 
@@ -70,7 +70,7 @@ function NanoSandbox({
 
   const handleExit = () => {
     if (dirty) {
-      setStatus('文件尚未保存！请先按 Ctrl+O（或点下方 ^O 保存），再按 Ctrl+X 退出');
+      setStatus('文件尚未保存！请先点下方 ^O 保存（或 Ctrl+O），再点 ^X 退出');
       soundEngine.playError();
       return;
     }
@@ -99,12 +99,11 @@ function NanoSandbox({
   return (
     <section
       aria-label="Nano 终端编辑器"
-      className="flex min-h-[340px] flex-1 flex-col overflow-hidden rounded-lg border border-info-line bg-surface shadow-e2"
+      className="flex min-h-[320px] flex-1 flex-col overflow-hidden rounded-lg border border-info-line bg-surface shadow-e2"
     >
-      {/* Classic Nano header */}
       <div className="flex items-center justify-between border-b border-hairline bg-ink px-3.5 py-1.5 font-mono text-xs text-ink-inverse">
         <span>GNU nano 7.2</span>
-        <span className="font-semibold">{fileName}</span>
+        <span className="truncate px-2 font-semibold">{fileName}</span>
         <span>{dirty ? 'Modified' : 'Saved'}</span>
       </div>
 
@@ -116,7 +115,7 @@ function NanoSandbox({
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}
             placeholder="输入关键词查找..."
-            className="flex-1 bg-transparent font-mono text-xs text-ink focus:outline-none"
+            className="flex-1 bg-transparent font-mono text-base text-ink focus:outline-none sm:text-xs"
           />
           {searchText && (
             <span className="font-mono text-2xs text-ink-3">
@@ -128,7 +127,7 @@ function NanoSandbox({
             onClick={() => setSearchOpen(false)}
             className="text-ink-3 hover:text-ink"
           >
-            <X size={13} />
+            <X size={14} />
           </button>
         </div>
       )}
@@ -139,21 +138,23 @@ function NanoSandbox({
         onChange={(e) => setContent(e.target.value)}
         onKeyDown={handleKeyDown}
         spellCheck={false}
+        autoCapitalize="off"
+        autoCorrect="off"
         aria-label="编辑文件内容"
-        className="terminal-well flex-1 resize-none p-4 focus:outline-none"
+        className="terminal-well flex-1 resize-none p-3.5 text-base focus:outline-none sm:p-4 sm:text-sm"
       />
 
-      <div className="border-t border-hairline bg-raised px-3.5 py-1.5 text-center font-mono text-xs text-ink-2">
+      <div className="border-t border-hairline bg-raised px-3 py-1.5 text-center font-mono text-xs text-ink-2">
         {status}
       </div>
 
-      {/* Nano footer key legend (also clickable!) */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline bg-surface px-3 py-2">
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            onMouseDown={(e) => e.preventDefault()}
             onClick={handleSave}
-            className="tactile inline-flex items-center gap-1.5 rounded-sm border border-line bg-raised px-2.5 py-1 font-mono text-xs text-ink hover:border-ok-line hover:bg-ok-soft hover:text-ok"
+            className="tactile inline-flex touch-manipulation items-center gap-1.5 rounded-sm border border-line bg-raised px-3 py-1.5 font-mono text-xs text-ink hover:border-ok-line hover:bg-ok-soft hover:text-ok"
           >
             <Save size={12} />
             <kbd className="kbd">^O</kbd>
@@ -161,22 +162,24 @@ function NanoSandbox({
           </button>
           <button
             type="button"
+            onMouseDown={(e) => e.preventDefault()}
             onClick={handleExit}
-            className="tactile inline-flex items-center gap-1.5 rounded-sm border border-line bg-raised px-2.5 py-1 font-mono text-xs text-ink hover:border-accent-line hover:bg-accent-soft hover:text-accent"
+            className="tactile inline-flex touch-manipulation items-center gap-1.5 rounded-sm border border-line bg-raised px-3 py-1.5 font-mono text-xs text-ink hover:border-accent-line hover:bg-accent-soft hover:text-accent"
           >
             <kbd className="kbd">^X</kbd>
             <span>退出</span>
           </button>
           <button
             type="button"
+            onMouseDown={(e) => e.preventDefault()}
             onClick={() => setSearchOpen((v) => !v)}
-            className="tactile inline-flex items-center gap-1.5 rounded-sm border border-hairline bg-raised px-2 py-1 font-mono text-xs text-ink-2 hover:text-ink"
+            className="tactile inline-flex touch-manipulation items-center gap-1.5 rounded-sm border border-hairline bg-raised px-2.5 py-1.5 font-mono text-xs text-ink-2 hover:text-ink"
           >
             <kbd className="kbd">^W</kbd>
             <span>查找</span>
           </button>
         </div>
-        <span className="font-mono text-2xs text-ink-3">提示：^ 代表 Ctrl 键</span>
+        <span className="hidden font-mono text-2xs text-ink-3 sm:inline">提示：^ 代表 Ctrl 键</span>
       </div>
     </section>
   );
@@ -190,42 +193,73 @@ function VimSandbox({
   onVimStateChange,
 }: Omit<EditorSandboxProps, 'editor'>) {
   const [vim, setVim] = useState<VimState>(() => createVimState(initialContent));
-  const containerRef = useRef<HTMLDivElement>(null);
+  const vimRef = useRef<VimState>(vim);
+  const inputBridgeRef = useRef<HTMLInputElement>(null);
   const fileName = filePath.split('/').pop() ?? filePath;
 
+  vimRef.current = vim;
+
   useEffect(() => {
-    containerRef.current?.focus();
+    inputBridgeRef.current?.focus();
     onVimStateChange?.(vim);
   }, []);
 
-  const dispatchKey = (key: string, ctrlKey = false) => {
-    const next = applyVimKey(vim, key, ctrlKey);
-    setVim(next);
-    onVimStateChange?.(next);
+  const dispatchSequence = (keys: Array<{ key: string; ctrlKey?: boolean }>) => {
+    let curr = vimRef.current;
+    let savedNow = false;
+    let lastError = false;
 
-    if (next.didSave && next.savedContent !== vim.savedContent) {
-      onSaveFile(filePath, next.savedContent, next.actionLog);
+    for (const item of keys) {
+      const prevSaved = curr.savedContent;
+      curr = applyVimKey(curr, item.key, Boolean(item.ctrlKey));
+      if (curr.didSave && curr.savedContent !== prevSaved) {
+        savedNow = true;
+      }
+      if (curr.statusMessage.startsWith('E37') || curr.statusMessage.startsWith('E492')) {
+        lastError = true;
+      }
+      if (curr.shouldExit) break;
+    }
+
+    vimRef.current = curr;
+    setVim(curr);
+    onVimStateChange?.(curr);
+
+    if (savedNow) {
+      onSaveFile(filePath, curr.savedContent, curr.actionLog);
       soundEngine.playCommandEnter();
-    } else if (next.statusMessage.startsWith('E37') || next.statusMessage.startsWith('E492')) {
+    } else if (lastError) {
       soundEngine.playError();
     } else {
       soundEngine.playKeyClick();
     }
 
-    if (next.shouldExit) {
-      onExitEditor(next.didSave, next.didSave ? next.savedContent : initialContent, next.actionLog);
+    if (curr.shouldExit) {
+      onExitEditor(curr.didSave, curr.didSave ? curr.savedContent : initialContent, curr.actionLog);
     }
   };
 
-  const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+  const handleBridgeKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.metaKey || e.altKey) return;
-    // Let browser devtools/copy stay unless Ctrl+r
     if (e.ctrlKey && e.key.toLowerCase() !== 'r') return;
+
+    // Android IME often reports key === 'Unidentified' or 'Process'; let onChange capture the characters!
+    if (e.key === 'Unidentified' || e.key === 'Process' || e.key === 'Dead') {
+      return;
+    }
     if (e.key === 'Shift' || e.key === 'Control' || e.key === 'CapsLock' || e.key === 'Tab') {
       return;
     }
+
     e.preventDefault();
-    dispatchKey(e.key, e.ctrlKey);
+    dispatchSequence([{ key: e.key, ctrlKey: e.ctrlKey }]);
+  };
+
+  const handleBridgeChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const raw = e.target.value;
+    if (!raw) return;
+    const seq = Array.from(raw).map((ch) => ({ key: ch }));
+    dispatchSequence(seq);
   };
 
   const modeChipClass =
@@ -237,30 +271,70 @@ function VimSandbox({
           ? 'bg-vim-visual text-vim-mode-ink'
           : 'bg-vim-command text-vim-mode-ink';
 
+  const touchVimKeys: { label: string; keys: Array<{ key: string; ctrlKey?: boolean }> }[] = [
+    { label: 'Esc', keys: [{ key: 'Escape' }] },
+    { label: 'i', keys: [{ key: 'i' }] },
+    { label: ':', keys: [{ key: ':' }] },
+    { label: '/', keys: [{ key: '/' }] },
+    { label: 'h', keys: [{ key: 'h' }] },
+    { label: 'j', keys: [{ key: 'j' }] },
+    { label: 'k', keys: [{ key: 'k' }] },
+    { label: 'l', keys: [{ key: 'l' }] },
+    { label: 'w', keys: [{ key: 'w' }] },
+    { label: 'dd', keys: [{ key: 'd' }, { key: 'd' }] },
+    { label: 'yy', keys: [{ key: 'y' }, { key: 'y' }] },
+    { label: 'p', keys: [{ key: 'p' }] },
+    { label: 'u', keys: [{ key: 'u' }] },
+    { label: 'ci"', keys: [{ key: 'c' }, { key: 'i' }, { key: '"' }] },
+    { label: '3dd', keys: [{ key: '3' }, { key: 'd' }, { key: 'd' }] },
+    {
+      label: ':wq',
+      keys: [
+        { key: 'Escape' },
+        { key: ':' },
+        { key: 'w' },
+        { key: 'q' },
+        { key: 'Enter' },
+      ],
+    },
+  ];
+
   return (
     <section
-      ref={containerRef}
-      tabIndex={0}
-      onKeyDown={handleKeyDown}
-      onClick={() => containerRef.current?.focus()}
+      onClick={() => inputBridgeRef.current?.focus()}
       aria-label="Vim 交互式道场编辑器"
-      className="flex min-h-[360px] flex-1 flex-col overflow-hidden rounded-lg border border-line bg-surface shadow-e2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+      className="relative flex min-h-[340px] flex-1 flex-col overflow-hidden rounded-lg border border-line bg-surface shadow-e2"
     >
+      {/* Hidden accessible input bridge — triggers real iOS / Android soft keyboards */}
+      <input
+        ref={inputBridgeRef}
+        type="text"
+        value=""
+        onChange={handleBridgeChange}
+        onKeyDown={handleBridgeKeyDown}
+        autoCapitalize="off"
+        autoCorrect="off"
+        autoComplete="off"
+        spellCheck={false}
+        aria-label="Vim 键盘输入通道"
+        className="pointer-events-none absolute top-2 left-2 h-1 w-1 opacity-0 text-base"
+      />
+
       {/* Top Vim chrome */}
-      <div className="flex items-center justify-between border-b border-hairline bg-raised px-3.5 py-2">
-        <div className="flex items-center gap-2">
-          <FileCode2 size={14} className="text-accent" />
-          <span className="font-mono text-xs font-semibold text-ink">vim {fileName}</span>
+      <div className="flex items-center justify-between border-b border-hairline bg-raised px-3 py-2 sm:px-3.5">
+        <div className="flex min-w-0 items-center gap-2">
+          <FileCode2 size={14} className="shrink-0 text-accent" />
+          <span className="truncate font-mono text-xs font-semibold text-ink">vim {fileName}</span>
           {vim.dirty && (
-            <span className="rounded-xs bg-warn-soft px-1.5 py-0.5 font-mono text-2xs text-warn">
-              [+] 未保存
+            <span className="shrink-0 rounded-xs bg-warn-soft px-1.5 py-0.5 font-mono text-2xs text-warn">
+              [+]
             </span>
           )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           {vim.pendingKeys && (
             <span className="font-mono text-xs font-semibold text-accent">
-              输入中: <kbd className="kbd">{vim.pendingKeys}</kbd>
+              <kbd className="kbd">{vim.pendingKeys}</kbd>
             </span>
           )}
           <span
@@ -272,7 +346,7 @@ function VimSandbox({
       </div>
 
       {/* Editor buffer */}
-      <div className="terminal-well flex-1 overflow-y-auto px-3 py-3 text-sm">
+      <div className="terminal-well flex-1 overflow-y-auto px-2.5 py-3 text-sm sm:px-3">
         {vim.lines.map((line, r) => {
           const isCurrentRow = r === vim.row;
           return (
@@ -284,6 +358,7 @@ function VimSandbox({
                   row: r,
                   col: Math.min(prev.col, Math.max(0, line.length - (prev.mode === 'INSERT' ? 0 : 1))),
                 }));
+                inputBridgeRef.current?.focus();
               }}
               className={[
                 'flex items-start leading-relaxed',
@@ -292,7 +367,7 @@ function VimSandbox({
             >
               <span
                 className={[
-                  'mr-3 w-7 shrink-0 select-none text-right font-mono text-xs tabular-nums',
+                  'mr-2.5 w-6 shrink-0 select-none text-right font-mono text-xs tabular-nums sm:mr-3 sm:w-7',
                   isCurrentRow ? 'font-semibold text-accent' : 'text-ink-3/60',
                 ].join(' ')}
               >
@@ -304,12 +379,12 @@ function VimSandbox({
             </div>
           );
         })}
-        <div className="mt-1 pl-10 font-mono text-xs text-ink-3/40 select-none">~</div>
+        <div className="mt-1 pl-9 font-mono text-xs text-ink-3/40 select-none">~</div>
       </div>
 
       {/* Bottom Vim status + command line */}
-      <div className="flex items-center justify-between border-t border-hairline bg-raised px-3.5 py-1.5 font-mono text-xs">
-        <div className="flex items-center gap-2 min-w-0 flex-1">
+      <div className="flex items-center justify-between border-t border-hairline bg-raised px-3 py-1.5 font-mono text-xs sm:px-3.5">
+        <div className="flex min-w-0 flex-1 items-center gap-2">
           <span className={`shrink-0 rounded-xs px-1.5 py-0.5 text-2xs font-bold ${modeChipClass}`}>
             {vim.mode}
           </span>
@@ -324,36 +399,38 @@ function VimSandbox({
           )}
         </div>
         <span className="ml-2 shrink-0 tabular-nums text-ink-3">
-          Ln {vim.row + 1}, Col {vim.col + 1}
+          {vim.row + 1}:{vim.col + 1}
         </span>
       </div>
 
-      {/* Helpful clickable Esc / :wq escape hatch for learners */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline bg-surface px-3 py-1.5 text-2xs text-ink-3">
-        <span>先点击编辑区获取焦点，再直接用键盘敲 Vim 指令</span>
-        <div className="flex items-center gap-1.5">
+      {/* Touch-friendly Vim keycap bar (works on both phones & desktop) */}
+      <div className="flex items-center gap-1.5 overflow-x-auto border-t border-hairline bg-surface px-2.5 py-2 no-scrollbar sm:flex-wrap sm:px-3">
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            inputBridgeRef.current?.focus();
+          }}
+          aria-label="唤起手机键盘"
+          className="kbd shrink-0 touch-manipulation gap-1 border-accent-line text-accent sm:hidden"
+        >
+          <Keyboard size={12} /> 键盘
+        </button>
+        {touchVimKeys.map((item) => (
           <button
+            key={item.label}
             type="button"
-            onClick={() => dispatchKey('Escape')}
-            className="tactile inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 hover:bg-hover hover:text-ink"
-          >
-            <kbd className="kbd">Esc</kbd>回 NORMAL
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              let curr = applyVimKey(vim, 'Escape');
-              for (const k of [':', 'w', 'q', 'Enter']) curr = applyVimKey(curr, k);
-              setVim(curr);
-              onVimStateChange?.(curr);
-              onSaveFile(filePath, curr.savedContent, curr.actionLog);
-              onExitEditor(true, curr.savedContent, curr.actionLog);
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={(e) => {
+              e.stopPropagation();
+              dispatchSequence(item.keys);
+              inputBridgeRef.current?.focus();
             }}
-            className="tactile inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 hover:bg-hover hover:text-ink"
+            className="kbd shrink-0 touch-manipulation"
           >
-            <kbd className="kbd">:wq</kbd>保存退出
+            {item.label}
           </button>
-        </div>
+        ))}
       </div>
     </section>
   );
