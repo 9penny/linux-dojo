@@ -1,0 +1,372 @@
+@import 'tailwindcss';
+@import './styles/tokens.css';
+
+/* Theme switching is attribute-driven, not prefers-color-scheme. */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/* -----------------------------------------------------------------------------
+   Tailwind v4 bridge — `inline` so utilities resolve the live CSS variable and
+   flip instantly with [data-theme]. Use: bg-surface, text-ink, border-hairline,
+   text-sem-directory, bg-vim-insert, font-mono, shadow-e2, ease-dojo …
+   -------------------------------------------------------------------------- */
+/* NOTE: --font-sans / --font-mono / --radius-* / --text-* / --ease-out share
+   Tailwind's own theme names; tokens.css is unlayered so it overrides the
+   defaults automatically — do not redeclare them here (self-reference). */
+/* Steps Tailwind lacks by default (values mirror tokens.css). */
+@theme {
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+  --text-md: 1.0625rem;
+  --text-md--line-height: 1.5rem;
+}
+
+@theme inline {
+  --font-prose: var(--font-prose-stack);
+
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-raised: var(--bg-raised);
+  --color-sunken: var(--bg-sunken);
+  --color-hover: var(--bg-hover);
+  --color-active: var(--bg-active);
+  --color-overlay: var(--bg-overlay);
+
+  --color-hairline: var(--border-hairline);
+  --color-line: var(--border-default);
+  --color-line-strong: var(--border-strong);
+
+  --color-ink: var(--ink-primary);
+  --color-ink-2: var(--ink-secondary);
+  --color-ink-3: var(--ink-muted);
+  --color-ink-inverse: var(--ink-inverse);
+
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-line: var(--accent-line);
+
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-ok-line: var(--ok-line);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-warn-line: var(--warn-line);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-info-line: var(--info-line);
+
+  --color-sem-stdout: var(--sem-stdout);
+  --color-sem-stderr: var(--sem-stderr);
+  --color-sem-prompt: var(--sem-prompt);
+  --color-sem-path: var(--sem-path);
+  --color-sem-directory: var(--sem-directory);
+  --color-sem-executable: var(--sem-executable);
+  --color-sem-archive: var(--sem-archive);
+  --color-sem-hidden: var(--sem-hidden);
+  --color-sem-symlink: var(--sem-symlink);
+
+  --color-vim-normal: var(--vim-normal);
+  --color-vim-insert: var(--vim-insert);
+  --color-vim-visual: var(--vim-visual);
+  --color-vim-command: var(--vim-command);
+  --color-vim-mode-ink: var(--vim-mode-ink);
+
+  --shadow-e1: var(--shadow-1);
+  --shadow-e2: var(--shadow-2);
+  --shadow-e3: var(--shadow-3);
+  --shadow-well: var(--inset-well);
+
+  --ease-dojo: var(--ease-out);
+}
+
+/* -----------------------------------------------------------------------------
+   Base
+   -------------------------------------------------------------------------- */
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--bg-canvas);
+    color: var(--ink-primary);
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    line-height: var(--leading-snug);
+    font-feature-settings: 'cv11', 'ss01'; /* Inter: single-storey a, open digits */
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    transition:
+      background-color var(--dur-base) var(--ease-out),
+      color var(--dur-base) var(--ease-out);
+  }
+
+  ::selection {
+    background: var(--sem-selection);
+    color: inherit;
+  }
+
+  code,
+  kbd,
+  pre,
+  samp {
+    font-family: var(--font-mono);
+    font-variant-ligatures: none; /* learners must see `--` and `->` literally */
+    letter-spacing: var(--tracking-mono);
+  }
+
+  :focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring);
+    outline-offset: var(--focus-ring-offset);
+    border-radius: var(--radius-sm);
+  }
+
+  button {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  /* Thin, terminal-grade scrollbars everywhere */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
+  }
+  *::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  *::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border: 3px solid transparent;
+    background-clip: content-box;
+    border-radius: var(--radius-pill);
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background: var(--scrollbar-thumb-hover);
+    border: 3px solid transparent;
+    background-clip: content-box;
+  }
+}
+
+/* -----------------------------------------------------------------------------
+   Utilities — named, reusable primitives (keep this list short & canonical)
+   -------------------------------------------------------------------------- */
+
+/* Chinese long-form prose */
+@utility prose-zh {
+  font-family: var(--font-prose-stack);
+  font-size: var(--text-base);
+  line-height: var(--leading-prose);
+  color: var(--ink-secondary);
+  text-wrap: pretty;
+  word-break: normal;
+  line-break: strict;
+}
+
+/* Mono eyebrow label: "CH 01 · LEVEL 3" */
+@utility eyebrow {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-eyebrow);
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Inline code token inside prose */
+@utility code-inline {
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+  padding: 0.0625rem 0.3125rem;
+  border-radius: var(--radius-xs);
+  background: var(--bg-raised);
+  border: var(--border-width) solid var(--border-hairline);
+  color: var(--ink-primary);
+  white-space: nowrap;
+}
+
+/* Tactile keycap — physical 2px travel on press */
+@utility kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.75em;
+  height: 1.75em;
+  padding: 0 0.45em;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  line-height: 1;
+  color: var(--key-legend);
+  background: var(--key-face);
+  border: var(--border-width) solid var(--key-rim);
+  border-bottom-width: 3px;
+  border-bottom-color: var(--key-edge);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-1);
+  transform: translateY(0);
+  transition:
+    transform var(--dur-instant) var(--ease-out),
+    border-bottom-width var(--dur-instant) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out);
+  user-select: none;
+  white-space: nowrap;
+}
+
+/* Pressed state: apply on :active or data-pressed="true" (live key echo) */
+@utility kbd-pressed {
+  transform: translateY(2px);
+  border-bottom-width: 1px;
+  background: var(--key-face-hover);
+}
+
+@utility kbd-lg {
+  min-width: 2.5rem;
+  height: 2.5rem;
+  font-size: var(--text-sm);
+  border-radius: var(--radius-md);
+}
+
+/* Terminal well surface */
+@utility terminal-well {
+  background: var(--bg-sunken);
+  box-shadow: var(--inset-well);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  line-height: var(--leading-term);
+  color: var(--sem-stdout);
+  font-variant-ligatures: none;
+}
+
+/* Header / icon button with tactile press */
+@utility tactile {
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    transform var(--dur-instant) var(--ease-out);
+  &:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+}
+
+/* Live data-pressed hook for keycaps */
+[data-pressed='true'].kbd,
+.kbd:active {
+  transform: translateY(2px);
+  border-bottom-width: 1px;
+  background: var(--key-face-hover);
+}
+
+/* -----------------------------------------------------------------------------
+   Motion keyframes — subtle, < 400ms, transform/opacity only
+   -------------------------------------------------------------------------- */
+@keyframes dojo-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes dojo-check-pop {
+  0% {
+    transform: scale(0.6);
+  }
+  60% {
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes dojo-check-draw {
+  from {
+    stroke-dashoffset: 16;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes dojo-cursor-blink {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes dojo-seal-stamp {
+  0% {
+    opacity: 0;
+    transform: scale(1.18) rotate(-6deg);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(0.97) rotate(-2deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(-2deg);
+  }
+}
+@keyframes dojo-error-nudge {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-3px);
+  }
+  75% {
+    transform: translateX(3px);
+  }
+}
+
+@utility animate-fade-up {
+  animation: dojo-fade-up var(--dur-slow) var(--ease-out) both;
+}
+@utility animate-check-pop {
+  animation: dojo-check-pop var(--dur-slow) var(--ease-spring) both;
+}
+@utility animate-check-draw {
+  stroke-dasharray: 16;
+  animation: dojo-check-draw var(--dur-base) var(--ease-out) 80ms both;
+}
+@utility animate-cursor {
+  animation: dojo-cursor-blink 1.06s steps(1) infinite;
+}
+@utility animate-seal {
+  animation: dojo-seal-stamp 420ms var(--ease-out) both;
+}
+@utility animate-nudge {
+  animation: dojo-error-nudge 240ms var(--ease-in-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}

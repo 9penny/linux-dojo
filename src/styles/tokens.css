@@ -1,0 +1,247 @@
+/* =============================================================================
+   Linux Dojo · Visual Constitution token sheet
+   Art direction: 「墨 · 纸 · 朱印」 Sumi ink, washi paper, vermilion hanko seal.
+   Source of truth for every color / type / space / edge / motion decision.
+   Spec & rationale: /DESIGN.md  ·  Do not hard-code hex values in components.
+   ========================================================================== */
+
+/* ---------------------------------------------------------------------------
+   1. Polarity-independent primitives (type, space, radii, motion, z, layout)
+   ------------------------------------------------------------------------ */
+:root {
+  /* Typography — families */
+  --font-sans: 'Inter', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei UI', system-ui, sans-serif;
+  --font-prose-stack: 'Noto Sans SC', 'Inter', 'PingFang SC', 'Microsoft YaHei UI', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Cascadia Code', 'Noto Sans SC', ui-monospace, monospace;
+
+  /* Typography — scale (rem @ 16px root). Chinese prose never below 14px. */
+  --text-2xs: 0.6875rem; /* 11px — mono labels, keycap legends only */
+  --text-xs: 0.75rem; /* 12px — meta, eyebrow */
+  --text-sm: 0.875rem; /* 14px — UI controls, checklist */
+  --text-base: 0.9375rem; /* 15px — Chinese prose body */
+  --text-md: 1.0625rem; /* 17px — card titles */
+  --text-lg: 1.375rem; /* 22px — level title */
+  --text-xl: 1.75rem; /* 28px — solved banner */
+
+  --leading-tight: 1.25;
+  --leading-snug: 1.45;
+  --leading-prose: 1.75; /* CJK body needs air */
+  --leading-term: 1.6;
+
+  --tracking-eyebrow: 0.08em;
+  --tracking-mono: -0.01em;
+
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  /* Spacing — strict 4px grid */
+  --space-0: 0;
+  --space-px: 1px;
+  --space-1: 0.25rem; /* 4 */
+  --space-2: 0.5rem; /* 8 */
+  --space-3: 0.75rem; /* 12 */
+  --space-4: 1rem; /* 16 */
+  --space-5: 1.25rem; /* 20 */
+  --space-6: 1.5rem; /* 24 */
+  --space-8: 2rem; /* 32 */
+  --space-10: 2.5rem; /* 40 */
+  --space-12: 3rem; /* 48 */
+  --space-16: 4rem; /* 64 */
+
+  /* Radii — crisp, small. Nothing is a pill except the progress pill. */
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-pill: 999px;
+
+  /* Borders */
+  --border-width: 1px;
+  --border-width-strong: 1.5px;
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+
+  /* Motion — short, physical, never floaty */
+  --dur-instant: 80ms;
+  --dur-fast: 140ms;
+  --dur-base: 200ms;
+  --dur-slow: 320ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1); /* check-pop only */
+
+  /* Layout */
+  --header-h: 52px;
+  --pane-left: 54%;
+  --pane-right: 46%;
+  --content-max: 1680px;
+
+  /* Z-index ladder */
+  --z-base: 0;
+  --z-sticky: 10;
+  --z-header: 20;
+  --z-drawer: 40;
+  --z-toast: 60;
+}
+
+/* ---------------------------------------------------------------------------
+   2. DARK polarity (default, iconic) — warm sumi ink, never pure #000
+   ------------------------------------------------------------------------ */
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* Surfaces — 4 steps, warm-neutral, hue ≈ 40° */
+  --bg-canvas: #11100e;
+  --bg-surface: #181714;
+  --bg-raised: #201e1a;
+  --bg-sunken: #0b0a09; /* terminal / editor well */
+  --bg-hover: #26241f;
+  --bg-active: #2e2b25;
+  --bg-overlay: rgb(8 7 6 / 0.72);
+
+  /* Lines */
+  --border-hairline: #2a2722;
+  --border-default: #3a3630;
+  --border-strong: #514b42;
+
+  /* Ink — worst-case contrast across all 4 surfaces: 13.6 / 7.8 / 4.6 */
+  --ink-primary: #ede8df;
+  --ink-secondary: #b8b0a3;
+  --ink-muted: #8e8679;
+  --ink-inverse: #11100e;
+
+  /* Brand — 朱 vermilion seal */
+  --accent: #f0714f;
+  --accent-hover: #f5876a;
+  --accent-ink: #1a0a05; /* text on solid accent */
+  --accent-soft: rgb(240 113 79 / 0.12);
+  --accent-line: rgb(240 113 79 / 0.38);
+
+  /* Feedback */
+  --ok: #8fcb7e;
+  --ok-soft: rgb(143 203 126 / 0.12);
+  --ok-line: rgb(143 203 126 / 0.36);
+  --warn: #e3ad55;
+  --warn-soft: rgb(227 173 85 / 0.12);
+  --warn-line: rgb(227 173 85 / 0.36);
+  --danger: #f2837a;
+  --danger-soft: rgb(242 131 122 / 0.12);
+  --info: #7fb4d8;
+  --info-soft: rgb(127 180 216 / 0.12);
+  --info-line: rgb(127 180 216 / 0.34);
+
+  /* Linux semantic tokens (mirror GNU LS_COLORS mental model) */
+  --sem-stdout: #ddd6ca; /* plain output = calm ink */
+  --sem-stderr: #f2837a; /* errors = red channel 2 */
+  --sem-prompt: #8fcb7e; /* user@host */
+  --sem-path: #7fb4d8; /* prompt cwd */
+  --sem-directory: #7fb4d8; /* ls blue */
+  --sem-executable: #8fcb7e; /* ls green, +x */
+  --sem-archive: #e8866a; /* ls red-ish, .tar.gz */
+  --sem-hidden: #8e8679; /* dotfiles recede */
+  --sem-symlink: #6cc4bc; /* ls cyan */
+  --sem-cursor: #ede8df;
+  --sem-selection: rgb(227 173 85 / 0.26);
+
+  /* Vim modes — color = mode, always paired with the text label */
+  --vim-normal: #7fb4d8;
+  --vim-insert: #8fcb7e;
+  --vim-visual: #e3ad55;
+  --vim-command: #f0714f;
+  --vim-mode-ink: #11100e; /* text on solid mode chip */
+
+  /* Keycap */
+  --key-face: #2a2722;
+  --key-face-hover: #322e29;
+  --key-edge: #0b0a09;
+  --key-rim: #45403a;
+  --key-legend: #ede8df;
+
+  /* Elevation — hairline + 1 tight shadow. No blur > 24px. */
+  --shadow-1: 0 1px 0 rgb(0 0 0 / 0.35);
+  --shadow-2: 0 1px 0 rgb(0 0 0 / 0.4), 0 6px 16px -8px rgb(0 0 0 / 0.6);
+  --shadow-3: 0 1px 0 rgb(0 0 0 / 0.45), 0 16px 24px -12px rgb(0 0 0 / 0.7);
+  --inset-well: inset 0 1px 0 rgb(0 0 0 / 0.5);
+
+  --focus-ring: #f5876a;
+  --scrollbar-thumb: #3a3630;
+  --scrollbar-thumb-hover: #514b42;
+}
+
+/* ---------------------------------------------------------------------------
+   3. LIGHT polarity — washi paper, ink-dark semantics (all ≥ 4.5:1 on paper)
+   ------------------------------------------------------------------------ */
+[data-theme='light'] {
+  color-scheme: light;
+
+  --bg-canvas: #f3efe6;
+  --bg-surface: #faf8f3;
+  --bg-raised: #ffffff;
+  --bg-sunken: #ebe6da; /* terminal well = one step darker than canvas */
+  --bg-hover: #ece7dc;
+  --bg-active: #e3ddcf;
+  --bg-overlay: rgb(28 26 23 / 0.36);
+
+  --border-hairline: #e2dccf;
+  --border-default: #cfc7b6;
+  --border-strong: #a99f8b;
+
+  --ink-primary: #1c1a17;
+  --ink-secondary: #4f4940;
+  --ink-muted: #6e665a;
+  --ink-inverse: #faf8f3;
+
+  --accent: #b73a1f;
+  --accent-hover: #9e2f17;
+  --accent-ink: #fffaf6;
+  --accent-soft: rgb(183 58 31 / 0.08);
+  --accent-line: rgb(183 58 31 / 0.32);
+
+  --ok: #2d6e2a;
+  --ok-soft: rgb(45 110 42 / 0.09);
+  --ok-line: rgb(45 110 42 / 0.3);
+  --warn: #855400;
+  --warn-soft: rgb(133 84 0 / 0.09);
+  --warn-line: rgb(133 84 0 / 0.3);
+  --danger: #b0261b;
+  --danger-soft: rgb(176 38 27 / 0.08);
+  --info: #1e5a85;
+  --info-soft: rgb(30 90 133 / 0.08);
+  --info-line: rgb(30 90 133 / 0.28);
+
+  --sem-stdout: #2a2621;
+  --sem-stderr: #b0261b;
+  --sem-prompt: #2d6e2a;
+  --sem-path: #1e5a85;
+  --sem-directory: #1e5a85;
+  --sem-executable: #2d6e2a;
+  --sem-archive: #a3361c;
+  --sem-hidden: #6e665a;
+  --sem-symlink: #1d6b65;
+  --sem-cursor: #1c1a17;
+  --sem-selection: rgb(133 84 0 / 0.18);
+
+  --vim-normal: #1e5a85;
+  --vim-insert: #2d6e2a;
+  --vim-visual: #855400;
+  --vim-command: #b73a1f;
+  --vim-mode-ink: #ffffff;
+
+  --key-face: #ffffff;
+  --key-face-hover: #fbf9f4;
+  --key-edge: #b9b09d;
+  --key-rim: #d6cfc0;
+  --key-legend: #1c1a17;
+
+  --shadow-1: 0 1px 0 rgb(60 50 35 / 0.08);
+  --shadow-2: 0 1px 0 rgb(60 50 35 / 0.08), 0 6px 16px -8px rgb(60 50 35 / 0.22);
+  --shadow-3: 0 1px 0 rgb(60 50 35 / 0.1), 0 16px 24px -12px rgb(60 50 35 / 0.3);
+  --inset-well: inset 0 1px 0 rgb(60 50 35 / 0.08);
+
+  --focus-ring: #b73a1f;
+  --scrollbar-thumb: #cfc7b6;
+  --scrollbar-thumb-hover: #a99f8b;
+}
