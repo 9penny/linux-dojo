@@ -59,7 +59,7 @@ export function DojoHeader({
       </IconButton>
 
       {/* Brand mark — vermilion seal + mono wordmark */}
-      <a href="/" className="group flex items-center gap-2 rounded-sm" aria-label="Linux Dojo 首页">
+      <a href="./" className="group flex items-center gap-2 rounded-sm" aria-label="Linux Dojo 首页">
         <span
           aria-hidden
           className="grid size-7 place-items-center rounded-sm bg-accent font-mono text-[13px] font-bold leading-none text-accent-ink shadow-e1 transition-transform duration-150 ease-dojo group-hover:-rotate-3"

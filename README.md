@@ -1,7 +1,9 @@
 # Linux Dojo 🥋
 
 > **面向现代开发者的交互式 Linux / Bash 实战道场（WSL2 + Ubuntu + AI CLI 视角）**
-> 零门槛从头学 · 可视化底层心智模型 · 浏览器沙盒闯关 · 纯静态零后端可分享
+> 零门槛从头学 · 可视化底层心智模型 · 浏览器沙盒闯关 · 桌面 & 手机触屏均可畅玩
+>
+> 🌐 **在线体验**：[https://9penny.github.io/linux-dojo/](https://9penny.github.io/linux-dojo/)
 
 ## 为什么做 Linux Dojo？
 
