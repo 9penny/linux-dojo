@@ -20,15 +20,15 @@ const noteHeadings: Components = {
 
 export default function StudyNotes({ hash, completedIds, theme, onToggleTheme }: StudyNotesProps) {
   const [, chapterId, levelId] = hash.split('/');
-  const { chapter, markdown } =
+  const { chapter, markdown, sections } =
     STUDY_NOTES.find(({ chapter }) => String(chapter.id) === chapterId) ?? STUDY_NOTES[0];
-  const activeLevel = chapter.levels.find(({ id }) => id === levelId);
+  const activeSection = sections.find(({ id }) => id === levelId);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [selected, setSelected] = useState<Set<number>>(new Set());
 
   useEffect(() => {
-    const section = activeLevel && document.getElementById(hash.slice(1));
+    const section = activeSection && document.getElementById(hash.slice(1));
     if (section) {
       section.focus({ preventScroll: true });
       section.scrollIntoView({ block: 'start' });
@@ -36,7 +36,7 @@ export default function StudyNotes({ hash, completedIds, theme, onToggleTheme }:
       titleRef.current?.focus({ preventScroll: true });
       window.scrollTo(0, 0);
     }
-  }, [hash, activeLevel]);
+  }, [hash, activeSection]);
 
   const openExport = () => {
     setSelected(new Set(getDefaultNoteChapters(completedIds)));
@@ -84,7 +84,7 @@ export default function StudyNotes({ hash, completedIds, theme, onToggleTheme }:
       </header>
 
       <main className="mx-auto grid w-full max-w-6xl gap-6 px-4 pt-6 pb-12 sm:px-6 sm:pt-8 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-8">
-        <aside className="self-start lg:sticky lg:top-[calc(var(--header-h)+2rem)]">
+        <aside className="self-start lg:sticky lg:top-[calc(var(--header-h)+2rem)] lg:max-h-[calc(100dvh_-_var(--header-h)_-_3rem)] lg:overflow-y-auto">
           <h1
             ref={titleRef}
             id={`notes/${chapter.id}`}
@@ -93,7 +93,7 @@ export default function StudyNotes({ hash, completedIds, theme, onToggleTheme }:
           >
             学习笔记
           </h1>
-          <nav aria-label="笔记章节" className="grid gap-1 rounded-lg border border-hairline bg-surface p-1.5">
+          <nav aria-label="笔记章节" className="grid grid-cols-2 gap-1 rounded-lg border border-hairline bg-surface p-1.5 lg:grid-cols-1">
             {STUDY_NOTES.map(({ chapter: entry }) => (
               <a
                 key={entry.id}
@@ -115,17 +115,22 @@ export default function StudyNotes({ hash, completedIds, theme, onToggleTheme }:
 
         <article className="min-w-0 rounded-lg border border-hairline bg-surface px-4 py-6 shadow-e1 sm:px-8 sm:py-8">
           <h2 className="text-xl leading-tight font-semibold tracking-tight text-balance text-ink">{chapter.title}</h2>
+          {chapter.status === 'coming-soon' && (
+            <p className="mt-2 text-sm text-ink-3">关卡待开放。笔记中的示例可以在实际终端练习。</p>
+          )}
           <nav aria-label="本章小节" className="mt-4 rounded-md border border-hairline bg-canvas p-3 sm:px-4">
             <ol className="grid gap-x-5 gap-y-0.5 sm:grid-cols-2">
-              {chapter.levels.map((level) => (
-                <li key={level.id} className="min-w-0">
+              {sections.map((section) => (
+                <li key={section.id} className="min-w-0">
                   <a
-                    href={`#notes/${chapter.id}/${level.id}`}
-                    aria-current={level.id === activeLevel?.id ? 'location' : undefined}
+                    href={`#notes/${chapter.id}/${section.id}`}
+                    aria-current={section.id === activeSection?.id ? 'location' : undefined}
                     className="flex min-h-9 items-baseline gap-2 rounded-sm px-1 py-1.5 text-sm text-ink-2 hover:text-accent aria-[current=location]:font-semibold aria-[current=location]:text-accent"
                   >
-                    <span className="shrink-0 font-mono text-xs text-ink-3">{level.id}</span>
-                    <code className="break-words">{level.subtitle}</code>
+                    <span className="shrink-0 font-mono text-xs text-ink-3">{section.id}</span>
+                    {chapter.status === 'playable'
+                      ? <code className="min-w-0 break-words">{section.label}</code>
+                      : <span>{section.label}</span>}
                   </a>
                 </li>
               ))}
@@ -153,9 +158,20 @@ export default function StudyNotes({ hash, completedIds, theme, onToggleTheme }:
             <X size={16} />
           </button>
         </div>
-        <fieldset className="mx-5 mt-4 mb-5 min-w-0">
-          <legend className="mb-2 text-sm text-ink-2">选择要导出的章节</legend>
-          <div className="grid gap-1.5">
+        <div className="mx-5 mt-3 mb-5">
+          <div className="mb-2 flex items-center justify-between gap-2 text-sm">
+            <p id="notes-export-chapters" className="text-ink-2">选择要导出的章节</p>
+            <button
+              type="button"
+              onClick={() => setSelected(selected.size === STUDY_NOTES.length
+                ? new Set()
+                : new Set(STUDY_NOTES.map(({ chapter }) => chapter.id)))}
+              className="tactile min-h-8 rounded-md px-2 font-medium text-accent hover:bg-hover"
+            >
+              {selected.size === STUDY_NOTES.length ? '清除选择' : '全选'}
+            </button>
+          </div>
+          <fieldset aria-labelledby="notes-export-chapters" className="grid min-w-0 gap-1.5">
             {STUDY_NOTES.map(({ chapter: entry }) => {
               const completed = entry.levels.filter(({ id }) => completedIds.has(id)).length;
               return (
@@ -172,12 +188,14 @@ export default function StudyNotes({ hash, completedIds, theme, onToggleTheme }:
                     className="size-4 shrink-0 accent-accent"
                   />
                   <span className="min-w-0 flex-1">第 {entry.id} 章 · {entry.shortTitle}</span>
-                  <span className="shrink-0 text-xs text-ink-3">已完成 {completed}/{entry.levels.length}</span>
+                  <span className="shrink-0 text-xs text-ink-3">
+                    {entry.status === 'playable' ? `已完成 ${completed}/${entry.levels.length}` : '关卡待开放'}
+                  </span>
                 </label>
               );
             })}
-          </div>
-        </fieldset>
+          </fieldset>
+        </div>
         <div className="flex justify-end border-t border-hairline px-5 py-3">
           <button
             type="button"
