@@ -1,4 +1,4 @@
-import { ArrowRight, ChevronDown, Lightbulb, MonitorSmartphone } from 'lucide-react';
+import { ArrowRight, BookOpen, ChevronDown, Lightbulb, MonitorSmartphone } from 'lucide-react';
 import { Fragment, useId, useMemo, useState, type ReactNode } from 'react';
 import type { ChapterSpec, LevelSpec } from '../types';
 
@@ -20,6 +20,7 @@ export interface MissionCardProps {
   onNextLevel?: () => void;
   /** e.g. "2-1 · 路径的艺术" */
   nextLevelLabel?: string;
+  notesHref: string;
   /** Fired when a hint is revealed (analytics / sound). */
   onRevealHint?: (index: number) => void;
 }
@@ -31,6 +32,7 @@ export function MissionCard({
   solved,
   onNextLevel,
   nextLevelLabel,
+  notesHref,
   onRevealHint,
 }: MissionCardProps) {
   const [revealed, setRevealed] = useState(0);
@@ -168,7 +170,7 @@ export function MissionCard({
       {solved && (
         <footer
           role="status"
-          className="animate-fade-up flex items-center gap-4 border-t border-ok-line bg-ok-soft px-5 py-3.5"
+          className="animate-fade-up flex flex-wrap items-center gap-2 border-t border-ok-line bg-ok-soft px-5 py-3.5 sm:gap-3"
         >
           <span
             aria-hidden
@@ -182,16 +184,24 @@ export function MissionCard({
               {nextLevelLabel ? `下一关 · ${nextLevelLabel}` : '本章已全部完成，去目录挑选下一站。'}
             </p>
           </div>
-          {onNextLevel && (
-            <button
-              type="button"
-              onClick={onNextLevel}
-              className="tactile group inline-flex shrink-0 items-center gap-2 rounded-md bg-accent px-4 py-2 text-sm font-semibold text-accent-ink shadow-e1 hover:bg-accent-hover"
+          <div className="ml-auto flex items-center gap-2">
+            <a
+              href={notesHref}
+              className="tactile inline-flex items-center gap-1.5 rounded-md border border-hairline bg-surface px-3 py-2 text-sm font-semibold text-ink hover:bg-hover"
             >
-              下一关
-              <ArrowRight size={15} strokeWidth={2} className="transition-transform duration-150 ease-dojo group-hover:translate-x-0.5" />
-            </button>
-          )}
+              <BookOpen size={15} aria-hidden /> 本关笔记
+            </a>
+            {onNextLevel && (
+              <button
+                type="button"
+                onClick={onNextLevel}
+                className="tactile group inline-flex items-center gap-2 rounded-md bg-accent px-3 py-2 text-sm font-semibold text-accent-ink shadow-e1 hover:bg-accent-hover"
+              >
+                下一关
+                <ArrowRight size={15} strokeWidth={2} className="transition-transform duration-150 ease-dojo group-hover:translate-x-0.5" />
+              </button>
+            )}
+          </div>
         </footer>
       )}
     </article>

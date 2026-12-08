@@ -1,5 +1,5 @@
 import { ArrowRight, BookOpen, Eye, Terminal as TerminalIcon } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { CHAPTERS, getAllPlayableLevels } from './data/curriculum';
 import { executeCommand } from './engine/bash';
 import { formatPromptPath, makeFile, setNode } from './engine/vfs';
@@ -15,6 +15,7 @@ import { ChapterDrawer } from './components/ChapterDrawer';
 
 const STORAGE_COMPLETED = 'linux-dojo:completed-v1';
 const STORAGE_THEME = 'linux-dojo:theme-v1';
+const StudyNotes = lazy(() => import('./components/StudyNotes'));
 
 type MobileTab = 'terminal' | 'mission' | 'visualizer';
 
@@ -57,6 +58,8 @@ export default function App() {
   const [mobileTab, setMobileTab] = useState<MobileTab>('terminal');
   const [completedIds, setCompletedIds] = useState<Set<string>>(loadCompleted);
   const [currentLevelId, setCurrentLevelId] = useState<string>(playableLevels[0].id);
+  const [hash, setHash] = useState(() => window.location.hash);
+  const notesOpen = /^#notes(?:\/|$)/.test(hash);
 
   const currentLevel = useMemo(
     () => playableLevels.find((l) => l.id === currentLevelId) ?? playableLevels[0],
@@ -66,6 +69,7 @@ export default function App() {
     () => CHAPTERS.find((c) => c.id === currentLevel.chapterId) ?? CHAPTERS[0],
     [currentLevel],
   );
+  const levelNotesHref = `#notes/${currentChapter.id}/${currentLevel.id}`;
   const nextLevel = useMemo(() => {
     const idx = playableLevels.findIndex((l) => l.id === currentLevel.id);
     return idx >= 0 && idx + 1 < playableLevels.length ? playableLevels[idx + 1] : null;
@@ -86,6 +90,12 @@ export default function App() {
 
   const lineCounter = useRef(1);
   const celebratedLevelRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const updateHash = () => setHash(window.location.hash);
+    window.addEventListener('hashchange', updateHash);
+    return () => window.removeEventListener('hashchange', updateHash);
+  }, []);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -270,7 +280,9 @@ export default function App() {
     ]);
   };
 
-  return (
+  const toggleTheme = () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'));
+
+  const dojo = (
     <div className="flex min-h-[100dvh] flex-col bg-canvas text-ink">
       <DojoHeader
         chapter={currentChapter}
@@ -283,7 +295,7 @@ export default function App() {
         onOpenChapters={() => setDrawerOpen(true)}
         onResetLevel={() => resetToLevel(currentLevel.id)}
         onToggleSound={() => setSoundEnabled((s) => !s)}
-        onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+        onToggleTheme={toggleTheme}
       />
 
       {/* Mobile-only sticky segmented workspace switcher (< lg) */}
@@ -338,15 +350,24 @@ export default function App() {
                       </p>
                     </div>
                   </div>
-                  {nextLevel && (
-                    <button
-                      type="button"
-                      onClick={() => resetToLevel(nextLevel.id)}
-                      className="tactile inline-flex shrink-0 items-center gap-1 rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-accent-ink"
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <a
+                      href={levelNotesHref}
+                      aria-label="本关笔记"
+                      className="tactile inline-flex min-h-8 items-center gap-1 rounded-md border border-hairline bg-surface px-2 text-xs font-semibold text-ink hover:bg-hover"
                     >
-                      下一关 <ArrowRight size={13} />
-                    </button>
-                  )}
+                      <BookOpen size={13} aria-hidden /> 笔记
+                    </a>
+                    {nextLevel && (
+                      <button
+                        type="button"
+                        onClick={() => resetToLevel(nextLevel.id)}
+                        className="tactile inline-flex min-h-8 items-center gap-1 rounded-md bg-accent px-2 py-1.5 text-xs font-semibold text-accent-ink"
+                      >
+                        下一关 <ArrowRight size={13} />
+                      </button>
+                    )}
+                  </div>
                 </div>
               ) : (
                 <button
@@ -382,6 +403,7 @@ export default function App() {
               solved={solved}
               nextLevelLabel={nextLevel ? `${nextLevel.id} · ${nextLevel.title}` : undefined}
               onNextLevel={nextLevel ? () => resetToLevel(nextLevel.id) : undefined}
+              notesHref={levelNotesHref}
               onRevealHint={() => soundEngine.playKeyClick()}
             />
             {/* Mobile quick jump back to terminal button */}
@@ -455,6 +477,17 @@ export default function App() {
         onClose={() => setDrawerOpen(false)}
       />
     </div>
+  );
+
+  return (
+    <>
+      <div hidden={notesOpen}>{dojo}</div>
+      {notesOpen && (
+        <Suspense fallback={<p role="status" className="p-4 text-sm text-ink-2">正在打开学习笔记…</p>}>
+          <StudyNotes hash={hash} completedIds={completedIds} theme={theme} onToggleTheme={toggleTheme} />
+        </Suspense>
+      )}
+    </>
   );
 }
 

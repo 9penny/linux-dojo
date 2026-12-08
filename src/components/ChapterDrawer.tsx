@@ -1,4 +1,4 @@
-import { Check, Lock, X } from 'lucide-react';
+import { ArrowRight, BookOpen, Check, Lock, X } from 'lucide-react';
 import type { ChapterSpec } from '../types';
 
 export interface ChapterDrawerProps {
@@ -50,6 +50,16 @@ export function ChapterDrawer({
             <X size={16} />
           </button>
         </header>
+
+        <a
+          href="#notes"
+          onClick={onClose}
+          className="tactile mx-4 mt-4 flex min-h-10 shrink-0 items-center gap-2 rounded-md border border-accent-line bg-accent-soft px-3 py-2 text-sm font-semibold text-ink hover:bg-hover"
+        >
+          <BookOpen size={16} className="text-accent" aria-hidden />
+          学习笔记
+          <ArrowRight size={15} className="ml-auto text-accent" aria-hidden />
+        </a>
 
         <div className="flex-1 space-y-5 overflow-y-auto px-4 py-4">
           {chapters.map((ch) => {
